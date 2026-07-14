@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>直笛小助理 Recorder Assistant 🪈</title>
+  <style>
+    body {
+      font-family: "PingFang TC", "Microsoft JhengHei", -apple-system, sans-serif;
+      background: #fbf9f5; 
+      color: #2d3748;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 15px;
+      box-sizing: border-box;
+    }
+    
+    .card {
+      background: #ffffff;
+      padding: 35px 25px 30px 25px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(165, 148, 124, 0.08);
+      text-align: center;
+      width: 100%;
+      max-width: 440px;
+      border: 3px solid #ebdcc5; 
+      position: relative;
+    }
+
+    .card::before { content: "♩"; position: absolute; top: 15px; left: 20px; font-size: 24px; color: #bc8a5f; opacity: 0.6; }
+    .card::after { content: "♬"; position: absolute; top: 15px; right: 20px; font-size: 24px; color: #bc8a5f; opacity: 0.6; }
+
+    h1 {
+      margin-top: 5px;
+      color: #386641; 
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 20px;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #a7c957 0%, #6a994e 100%); 
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 12px rgba(106, 153, 78, 0.2);
+      width: 100%;
+      margin-bottom: 15px;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 15px rgba(106, 153, 78, 0.3);
+    }
+    .btn.active {
+      background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+      box-shadow: 0 4px 10px rgba(100, 116, 139, 0.15);
+    }
+    
+    .note-buttons-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #bc8a5f;
+      margin-top: 5px;
+      margin-bottom: 8px;
+      text-align: left;
+      padding-left: 5px;
+    }
+    .note-buttons-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 10fr);
+      gap: 6px;
+      margin-bottom: 15px;
+    }
+    .note-btn {
+      background: #ffffff;
+      border: 2px solid #ebdcc5;
+      color: #5c5549;
+      padding: 8px 4px;
+      font-size: 13px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.2;
+    }
+    .note-btn:hover {
+      background: #fdfbf7;
+      border-color: #bc8a5f;
+    }
+    .note-btn.selected {
+      background: #386641;
+      border-color: #386641;
+      color: white;
+    }
+
+    .signal-monitor {
+      background: #fdfbf7;
+      border: 1px solid #ebdcc5;
+      border-radius: 10px;
+      padding: 8px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 15px;
+    }
+    .signal-label { font-size: 12px; font-weight: bold; color: #6a994e; }
+    .signal-bar-container { flex-grow: 1; height: 8px; background: #f0eae1; border-radius: 4px; overflow: hidden; position: relative; }
+    .signal-bar-fill { height: 100%; width: 0%; background: #a7c957; transition: width 0.08s ease; border-radius: 4px; }
+    .signal-status-text { font-size: 11px; font-family: monospace; color: #bc8a5f; font-weight: bold; min-width: 55px; text-align: right; }
+
+    .main-layout {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 15px 0 20px 0;
+      gap: 15px;
+    }
+    
+    .info-panel {
+      flex: 1.1;
+      background: #fdfbf7;
+      padding: 15px;
+      border-radius: 16px;
+      border: 2px dashed #ebdcc5;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      height: 250px;
+      box-sizing: border-box;
+    }
+    
+    .note-wrapper, .solfege-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 85px; 
+      position: relative;
+    }
+    .solfege-wrapper {
+      height: 45px; 
+    }
+    .dot-marker {
+      font-size: 26px;
+      line-height: 1;
+      color: #386641;
+      font-weight: 900;
+      position: absolute;
+      top: 0px; 
+      visibility: hidden;
+    }
+    .dot-marker.active {
+      visibility: visible;
+    }
+    .note-display { font-size: 60px; font-weight: 900; color: #386641; margin-top: 15px; line-height: 1; }
+    .solfege-display { font-size: 21px; font-weight: bold; color: #5c5549; margin-top: 15px; line-height: 1; }
+    
+    .freq-display { font-size: 12px; color: #bc8a5f; margin-top: 12px; background: #ffffff; padding: 3px 8px; border-radius: 8px; display: inline-block; align-self: center; border: 1px solid #ebdcc5; font-family: monospace; }
+
+    .recorder-panel {
+      flex: 0.9;
+      background: #f4f7f4; 
+      padding: 15px 10px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 250px;
+      border: 2px solid #d2ece0;
+      box-sizing: border-box;
+    }
+    .recorder-title { font-size: 12px; font-weight: bold; color: #4a7c66; margin-bottom: 12px; background: #d8f3e5; padding: 3px 8px; border-radius: 6px; }
+    .recorder-body { display: flex; align-items: flex-start; gap: 15px; }
+    .thumb-column, .front-column { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    
+    .hole-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .num-label {
+      font-size: 11px;
+      font-weight: bold;
+      color: #718096;
+      width: 10px;
+      text-align: center;
+    }
+    .hole { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #b2cfc1; background-color: #ffffff; transition: background-color 0.1s, border-color 0.1s; }
+    .hole.closed { background-color: #dd8570; border-color: #c0634c; }
+    .hole.closed.perfect { background-color: #6a994e; border-color: #386641; }
+
+    .gauge-wrapper {
+      margin-top: 15px;
+      background: #fdfbf7;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #ebdcc5;
+    }
+    .gauge-label { display: flex; justify-content: space-between; font-size: 11px; color: #5c5549; margin-bottom: 6px; font-weight: bold; }
+    .gauge-container { width: 100%; height: 10px; background: #eae3d2; border-radius: 5px; position: relative; overflow: hidden; }
+    .gauge-pointer { width: 6px; height: 100%; background: #6a994e; position: absolute; left: 50%; transform: translateX(-50%); transition: left 0.08s ease-out; border-radius: 3px; }
+    .gauge-center { position: absolute; left: 50%; top: 0; width: 2px; height: 100%; background: #ffffff; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>直笛小助理 Recorder Assistant 🪈</h1>
+  
+  <button class="btn" id="startBtn">🪄 啟動聲音感測</button>
+
+  <!-- 音高互動面板 -->
+  <div class="note-buttons-title">💡 點擊音符查看指法與聆聽直笛聲：</div>
+  <div class="note-buttons-grid" id="buttonsGrid"></div>
+  
+  <div class="signal-monitor">
+    <span class="signal-label">聲音感應</span>
+    <div class="signal-bar-container">
+      <div class="signal-bar-fill" id="signalFill"></div>
+    </div>
+    <span class="signal-status-text" id="signalStatus">0.0%</span>
+  </div>
+  
+  <div class="main-layout">
+    <div class="info-panel">
+      <!-- 音名區（含對齊的高音點） -->
+      <div class="note-wrapper">
+        <div class="dot-marker" id="noteDot">•</div>
+        <div class="note-display" id="note">-</div>
+      </div>
+      
+      <!-- 唱名區（含對齊的高音點） -->
+      <div class="solfege-wrapper">
+        <div class="dot-marker" id="solfegeDot">•</div>
+        <div class="solfege-display" id="solfege">點選按鈕或吹奏單音</div>
+      </div>
+      
+      <div class="freq-display" id="freq">-- Hz</div>
+    </div>
+    
+    <div class="recorder-panel">
+      <div class="recorder-title">英式指法</div>
+      <div class="recorder-body">
+        <div class="thumb-column">
+          <div class="hole-row">
+            <span class="num-label">0</span>
+            <div class="hole" id="hole-T"></div>
+          </div>
+        </div>
+        <div class="front-column">
+          <div class="hole-row"><span class="num-label">1</span><div class="hole" id="hole-1"></div></div>
+          <div class="hole-row"><span class="num-label">2</span><div class="hole" id="hole-2"></div></div>
+          <div class="hole-row"><span class="num-label">3</span><div class="hole" id="hole-3"></div></div>
+          <div class="hole-row"><span class="num-label">4</span><div class="hole" id="hole-4"></div></div>
+          <div class="hole-row"><span class="num-label">5</span><div class="hole" id="hole-5"></div></div>
+          <div class="hole-row"><span class="num-label">6</span><div class="hole" id="hole-6"></div></div>
+          <div class="hole-row"><span class="num-label">7</span><div class="hole" id="hole-7"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="gauge-wrapper">
+    <div class="gauge-label">
+      <span>b 偏低了</span>
+      <span>⭐ 完美音準</span>
+      <span># 偏高了</span>
+    </div>
+    <div class="gauge-container">
+      <div class="gauge-center"></div>
+      <div class="gauge-pointer" id="pointer"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let audioCtx;
+let analyser;
+let micStream;
+let isPlaying = false;
+let audioOsc = null; 
+let overtoneOsc = null; 
+let oscGain = null;
+const buflen = 2048;
+const buf = new Float32Array(buflen);
+
+const pitchHistory = [];
+const HISTORY_SIZE = 4;
+
+// 【完全修正】標準高音直笛音對照表：
+// F 的對照數值已精準更正為 [1, 1, 1, 1, 1, 0, 1, 1] 
+// 代表 0, 1, 2, 3, 4, 6, 7 孔按滿（數值為1），5 號孔放開（數值為0）
+const targetNotes = [
+  { freq: 523.25, name: "C", solfege: "Do", isHigh: false, holes: [1, 1, 1, 1, 1, 1, 1, 1] }, 
+  { freq: 587.33, name: "D", solfege: "Re", isHigh: false, holes: [1, 1, 1, 1, 1, 1, 1, 0] },
+  { freq: 659.25, name: "E", solfege: "Mi", isHigh: false, holes: [1, 1, 1, 1, 1, 1, 0, 0] },
+  { freq: 698.46, name: "F", solfege: "Fa", isHigh: false, holes: [1, 1, 1, 1, 1, 0, 1, 1] }, // ★ 指法 0123467 完美修正到位！
+  { freq: 783.99, name: "G", solfege: "Sol", isHigh: false, holes: [1, 1, 1, 1, 0, 0, 0, 0] },
+  { freq: 880.00, name: "A", solfege: "La", isHigh: false, holes: [1, 1, 1, 0, 0, 0, 0, 0] },
+  { freq: 987.77, name: "B", solfege: "Si", isHigh: false, holes: [1, 1, 0, 0, 0, 0, 0, 0] },
+  { freq: 1046.50, name: "C", solfege: "Do", isHigh: true,  holes: [1, 0, 1, 0, 0, 0, 0, 0] }, // 高音 Do (•)
+  { freq: 1174.66, name: "D", solfege: "Re", isHigh: true,  holes: [0, 0, 1, 0, 0, 0, 0, 0] }  // 高音 Re (•)
+];
+
+const startBtn = document.getElementById('startBtn');
+const buttonsGrid = document.getElementById('buttonsGrid');
+const noteDisplay = document.getElementById('note');
+const solfegeDisplay = document.getElementById('solfege');
+const freqDisplay = document.getElementById('freq');
+const pointer = document.getElementById('pointer');
+const signalFill = document.getElementById('signalFill');
+const signalStatus = document.getElementById('signalStatus');
+const noteDot = document.getElementById('noteDot');
+const solfegeDot = document.getElementById('solfegeDot');
+
+const holeElements = {
+  T: document.getElementById('hole-T'), 1: document.getElementById('hole-1'), 2: document.getElementById('hole-2'),
+  3: document.getElementById('hole-3'), 4: document.getElementById('hole-4'), 5: document.getElementById('hole-5'),
+  6: document.getElementById('hole-6'), 7: document.getElementById('hole-7')
+};
+
+targetNotes.forEach((note, index) => {
+  const btn = document.createElement('button');
+  btn.className = 'note-btn';
+  const dotHtml = note.isHigh ? '•<br>' : '<span style="visibility:hidden;font-size:0px;">•</span>';
+  btn.innerHTML = `${dotHtml}${note.name}<br><small>${note.solfege}</small>`;
+  
+  btn.addEventListener('click', () => {
+    if (isPlaying) toggleAudio();
+    
+    document.querySelectorAll('.note-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    
+    showStaticNote(note);
+    playRecorderSound(note.freq); 
+  });
+  buttonsGrid.appendChild(btn);
+});
+
+function playRecorderSound(frequency) {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const tempCtx = audioCtx || new AudioContext();
+    
+    if (audioOsc) { audioOsc.stop(); audioOsc.disconnect(); }
+    if (overtoneOsc) { overtoneOsc.stop(); overtoneOsc.disconnect(); }
+    
+    audioOsc = tempCtx.createOscillator();
+    overtoneOsc = tempCtx.createOscillator();
+    oscGain = tempCtx.createGain();
+    
+    audioOsc.type = 'sine';
+    audioOsc.frequency.value = frequency;
+    
+    overtoneOsc.type = 'sine';
+    overtoneOsc.frequency.value = frequency * 2;
+    const overtoneGain = tempCtx.createGain();
+    overtoneGain.gain.value = 0.04; 
+    
+    oscGain.gain.setValueAtTime(0.01, tempCtx.currentTime);
+    oscGain.gain.linearRampToValueAtTime(0.15, tempCtx.currentTime + 0.08); 
+    oscGain.gain.setValueAtTime(0.15, tempCtx.currentTime + 0.4);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, tempCtx.currentTime + 0.7); 
+    
+    audioOsc.connect(oscGain);
+    overtoneOsc.connect(overtoneGain);
+    overtoneGain.connect(oscGain);
+    
+    oscGain.connect(tempCtx.destination);
+    
+    audioOsc.start();
+    overtoneOsc.start();
+    
+    audioOsc.stop(tempCtx.currentTime + 0.7);
+    overtoneOsc.stop(tempCtx.currentTime + 0.7);
+  } catch(e) {
+    console.log("Audio play blocked by browser.");
+  }
+}
+
+function showStaticNote(noteData) {
+  noteDisplay.textContent = noteData.name;
+  solfegeDisplay.textContent = noteData.solfege;
+  freqDisplay.textContent = Math.round(noteData.freq) + " Hz";
+
+  if (noteData.isHigh) {
+    noteDot.classList.add('active');
+    solfegeDot.classList.add('active');
+  } else {
+    noteDot.classList.remove('active');
+    solfegeDot.classList.remove('active');
+  }
+
+  updateFingering(noteData.holes, true);
+  pointer.style.left = "50%";
+  pointer.style.backgroundColor = "#6a994e";
+}
+
+startBtn.addEventListener('click', toggleAudio);
+
+async function toggleAudio() {
+  if (isPlaying) {
+    if (micStream) micStream.getTracks().forEach(track => track.stop());
+    if (audioCtx) await audioCtx.close();
+    isPlaying = false;
+    startBtn.textContent = "🪄 啟動聲音感測";
+    startBtn.classList.remove('active');
+    noteDisplay.textContent = "-";
+    solfegeDisplay.textContent = "點選按鈕或吹奏單音";
+    solfegeDisplay.style.color = "#5c5549";
+    freqDisplay.textContent = "-- Hz";
+    pointer.style.left = "50%";
+    pointer.style.backgroundColor = "#6a994e";
+    signalFill.style.width = "0%";
+    signalStatus.textContent = "0.0%";
+    noteDot.classList.remove('active');
+    solfegeDot.classList.remove('active');
+    pitchHistory.length = 0;
+    clearFingering();
+    return;
+  }
+
+  document.querySelectorAll('.note-btn').forEach(b => b.classList.remove('selected'));
+  if (audioOsc) { audioOsc.stop(); audioOsc.disconnect(); audioOsc = null; }
+  if (overtoneOsc) { overtoneOsc.stop(); overtoneOsc.disconnect(); overtoneOsc = null; }
+
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContext();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = buflen;
+
+    micStream = await navigator.mediaDevices.getUserMedia({ 
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } 
+    });
+    
+    const source = audioCtx.createMediaStreamSource(micStream);
+    source.connect(analyser);
+
+    isPlaying = true;
+    startBtn.textContent = "💤 暫停聲音感測";
+    startBtn.classList.add('active');
+    updatePitch();
+  } catch (err) {
+    alert("請確認是否允許麥克風權限，且網址為 https:// 安全連線。");
+    console.error(err);
+  }
+}
+
+function autoCorrelate(buf, sampleRate) {
+  let SIZE = buf.length;
+  let rms = 0;
+
+  for (let i = 0; i < SIZE; i++) { rms += buf[i] * buf[i]; }
+  rms = Math.sqrt(rms / SIZE);
+
+  let signalPercentage = Math.min(100, rms * 800);
+  signalFill.style.width = signalPercentage + "%";
+  signalStatus.textContent = signalPercentage.toFixed(1) + "%";
+
+  if (rms < 0.003) return -1; 
+
+  let maxVal = 0;
+  for (let i = 0; i < SIZE; i++) { maxVal = Math.max(maxVal, Math.abs(buf[i])); }
+  let clipThreshold = maxVal * 0.25; 
+  let clippedBuf = new Float32Array(SIZE);
+  for (let i = 0; i < SIZE; i++) {
+    if (Math.abs(buf[i]) > clipThreshold) {
+      clippedBuf[i] = buf[i] > 0 ? buf[i] - clipThreshold : buf[i] + clipThreshold;
+    }
+  }
+
+  let c = new Float32Array(SIZE);
+  for (let i = 0; i < SIZE; i++) {
+    for (let j = 0; j < SIZE - i; j++) { c[i] = c[i] + clippedBuf[j] * clippedBuf[j + i]; }
+  }
+
+  let d = 0;
+  while (c[d] > c[d + 1]) d++;
+  let maxval = -1, maxpos = -1;
+  for (let i = d; i < SIZE; i++) {
+    if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+  }
+  let T0 = maxpos;
+
+  let x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+  let a = (x1 + x3 - 2 * x2) / 2;
+  let b = (x3 - x1) / 2;
+  if (a) T0 = T0 - b / (2 * a);
+
+  return sampleRate / T0;
+}
+
+function getClosestTargetNote(frequency) {
+  let minDiff = Infinity;
+  let closest = null;
+  for (let i = 0; i < targetNotes.length; i++) {
+    const target = targetNotes[i];
+    const cents = 1200 * Math.log2(frequency / target.freq);
+    if (Math.abs(cents) < Math.abs(minDiff)) {
+      minDiff = cents;
+      closest = { ...target, index: i, detune: Math.round(cents) };
+    }
+  }
+  return closest;
+}
+
+function updateFingering(holes, isPerfect) {
+  const keys = ['T', '1', '2', '3', '4', '5', '6', '7'];
+  holes.forEach((val, idx) => {
+    const key = keys[idx];
+    const el = holeElements[key];
+    if (val === 1) {
+      el.classList.add('closed');
+      el.classList.toggle('perfect', isPerfect);
+    } else {
+      el.classList.remove('closed', 'perfect');
+    }
+  });
+}
+
+function clearFingering() {
+  Object.values(holeElements).forEach(el => el.classList.remove('closed', 'perfect'));
+}
+
+function getSmoothedIndex(newIndex) {
+  pitchHistory.push(newIndex);
+  if (pitchHistory.length > HISTORY_SIZE) pitchHistory.shift();
+  const counts = {};
+  let maxCount = 0;
+  let mode = newIndex;
+  for (const idx of pitchHistory) {
+    counts[idx] = (counts[idx] || 0) + 1;
+    if (counts[idx] > maxCount) { maxCount = counts[idx]; mode = idx; }
+  }
+  return mode;
+}
+
+function updatePitch() {
+  if (!isPlaying) return;
+
+  analyser.getFloatTimeDomainData(buf);
+  const ac = autoCorrelate(buf, audioCtx.sampleRate);
+
+  if (ac !== -1 && ac >= 480 && ac <= 1300) {
+    const closestTargetRaw = getClosestTargetNote(ac);
+    if (closestTargetRaw) {
+      const smoothedIndex = getSmoothedIndex(closestTargetRaw.index);
+      const data = targetNotes[smoothedIndex];
+      
+      if (data) {
+        const detune = Math.round(1200 * Math.log2(ac / data.freq));
+        const isPerfect = Math.abs(detune) < 15; 
+
+        noteDisplay.textContent = data.name;
+        solfegeDisplay.textContent = data.solfege;
+        freqDisplay.textContent = Math.round(ac) + " Hz";
+
+        if (data.isHigh) {
+          noteDot.classList.add('active');
+          solfegeDot.classList.add('active');
+        } else {
+          noteDot.classList.remove('active');
+          solfegeDot.classList.remove('active');
+        }
+
+        updateFingering(data.holes, isPerfect);
+
+        if (isPerfect) {
+          solfegeDisplay.style.color = "#386641";
+          pointer.style.backgroundColor = "#6a994e";
+        } else {
+          solfegeDisplay.style.color = "#bc8a5f";
+          pointer.style.backgroundColor = "#dd8570";
+        }
+
+        let pointerPercent = 50 + (detune * 0.8);
+        pointerPercent = Math.max(10, Math.min(90, pointerPercent));
+        pointer.style.left = pointerPercent + "%";
+      }
+    }
+  }
+  requestAnimationFrame(updatePitch);
+}
+</script>
+</body>
+</html>
